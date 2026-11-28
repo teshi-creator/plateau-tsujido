@@ -451,22 +451,26 @@
   };
 
   // ---- ウォークスルーツアー ----
+  // 線路・運河・広場など開けた空間を縫う経路にし、さらに前方と現在位置の地物（建物）の
+  // 高さを実測して最低高度を確保することで、建物の中を貫通しないようにする。
   // [時刻s, カメラ lon, lat, 高さm, 注視点 lon, lat, 高さm]
   const KEYS = [
     [ 0, 139.7900, 35.6280, 2200, 139.7671, 35.6812,  40],
-    [ 8, 139.7740, 35.6620,  500, 139.7671, 35.6812,  30],
-    [14, 139.7688, 35.6788,   55, 139.7671, 35.6812,  25],
-    [20, 139.7662, 35.6828,   12, 139.7640, 35.6870,  10],
-    [27, 139.7632, 35.6880,   25, 139.7560, 35.6750,  30],
-    [34, 139.7505, 35.6650,  160, 139.7454, 35.6586, 120],
-    [40, 139.7438, 35.6562,   80, 139.7454, 35.6586, 130],
-    [46, 139.7470, 35.6500,   60, 139.7477, 35.6457,  10],
-    [52, 139.7506, 35.6446,   10, 139.7512, 35.6490,   6],
-    [58, 139.7513, 35.6483,    7, 139.7518, 35.6530,   6],
-    [64, 139.7500, 35.6520,  120, 139.7700, 35.6400,   0],
-    [72, 139.7720, 35.6440, 1500, 139.7780, 35.6320,   0]
+    [ 8, 139.7740, 35.6620,  500, 139.7600, 35.6600,  30],
+    [14, 139.7575, 35.6555,   75, 139.7585, 35.6660,  30],
+    [20, 139.7585, 35.6663,   62, 139.7630, 35.6750,  25],
+    [26, 139.7632, 35.6748,   58, 139.7690, 35.6813,  30],
+    [32, 139.7690, 35.6813,   62, 139.7671, 35.6812,  35],
+    [38, 139.7640, 35.6818,   85, 139.7580, 35.6900,  40],
+    [44, 139.7560, 35.6880,  190, 139.7454, 35.6586, 130],
+    [52, 139.7450, 35.6630,  300, 139.7454, 35.6586, 150],
+    [58, 139.7440, 35.6565,  200, 139.7454, 35.6586, 120],
+    [64, 139.7485, 35.6470,   55, 139.7480, 35.6500,  10],
+    [70, 139.7480, 35.6500,   20, 139.7485, 35.6560,  10],
+    [76, 139.7520, 35.6600,  500, 139.7700, 35.6400,   0],
+    [84, 139.7720, 35.6440, 1500, 139.7780, 35.6320,   0]
   ];
-  const TOUR_LEN = 72;
+  const TOUR_LEN = 84;
   function catmull(p0, p1, p2, p3, t) {
     const t2 = t * t, t3 = t2 * t;
     return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
@@ -479,8 +483,30 @@
     const f = (t - k1[0]) / (k2[0] - k1[0]);
     return catmull(k0[idx], k1[idx], k2[idx], k3[idx], f);
   }
+  let tourFloor = 0, tourFloorTimer = 0;
   function setTourTime(t) {
-    const pos = Cesium.Cartesian3.fromDegrees(sampleTour(1, t), sampleTour(2, t), sampleTour(3, t));
+    const lon = sampleTour(1, t), lat = sampleTour(2, t);
+    let h = sampleTour(3, t);
+    // 障害物回避：現在位置と前方（約4秒先・9秒先）の地物高さを実測し、最低高度（地物+12m）を確保
+    const now = performance.now();
+    if (now - tourFloorTimer > 120 && viewer.scene.sampleHeightSupported) {
+      tourFloorTimer = now;
+      let need = 0;
+      const spots = [[lon, lat]];
+      [Math.min(t + 4, TOUR_LEN), Math.min(t + 9, TOUR_LEN)].forEach(ta => {
+        spots.push([sampleTour(1, ta), sampleTour(2, ta)]);
+      });
+      spots.forEach(([lo, la]) => {
+        try {
+          const sh = viewer.scene.sampleHeight(
+            new Cesium.Cartographic(Cesium.Math.toRadians(lo), Cesium.Math.toRadians(la)));
+          if (sh !== undefined && sh > need) need = sh;
+        } catch (e) { /* 未読込タイルでは取得できないことがある */ }
+      });
+      tourFloor = Math.max(tourFloor * 0.90, need + 12);
+    }
+    h = Math.max(h, Math.min(tourFloor, h + 320));
+    const pos = Cesium.Cartesian3.fromDegrees(lon, lat, h);
     const tgt = Cesium.Cartesian3.fromDegrees(sampleTour(4, t), sampleTour(5, t), sampleTour(6, t));
     const dir = Cesium.Cartesian3.normalize(
       Cesium.Cartesian3.subtract(tgt, pos, new Cesium.Cartesian3()), new Cesium.Cartesian3());
@@ -497,12 +523,12 @@
     requestAnimationFrame(tourTick);
   }
   function stopTour() {
-    tourPlaying = false; tourStart = null;
+    tourPlaying = false; tourStart = null; tourFloor = 0;
     document.getElementById("tourBtn").textContent = "▶ ツアー再生（東京駅→東京タワー→田町）";
   }
   document.getElementById("tourBtn").onclick = (e) => {
     if (tourPlaying) { stopTour(); return; }
-    tourPlaying = true; tourStart = null;
+    tourPlaying = true; tourStart = null; tourFloor = 0;
     e.target.textContent = "⏸ ツアー中…（クリックで停止）";
     requestAnimationFrame(tourTick);
   };
