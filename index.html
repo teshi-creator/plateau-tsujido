@@ -9,7 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cesium/1.121.0/Cesium.js"></script>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/cesium/1.121.0/Widgets/widgets.css" rel="stylesheet">
 <style>
-  html, body, #cesiumContainer { width:100%; height:100%; margin:0; padding:0; overflow:hidden; }
+  html, body { width:100%; height:100%; margin:0; padding:0; overflow:hidden; }
+  #cesiumContainer { position:fixed; inset:0; }
   #panel {
     position:absolute; top:10px; left:10px; z-index:10; width:308px; max-width:calc(100vw - 20px);
     max-height:calc(100vh - 20px); overflow-y:auto;
@@ -178,6 +179,12 @@
   });
   viewer.imageryLayers.add(photoLayer);
   viewer.scene.globe.maximumScreenSpaceError = 3;
+  viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
+  // アプリ内ブラウザ等で初期表示サイズが後から変わる環境向けに、キャンバスサイズを合わせ直す
+  function fitCanvas() { viewer.resize(); }
+  window.addEventListener("resize", fitCanvas);
+  window.addEventListener("orientationchange", () => setTimeout(fitCanvas, 300));
+  [300, 1000, 2500].forEach(ms => setTimeout(fitCanvas, ms));
   const statusEl = document.getElementById("status");
 
   // ---- 23区タイルセット（近くの区から順に読み込む遅延ロード） ----
