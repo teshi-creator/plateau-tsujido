@@ -22,17 +22,80 @@
 <div id="cesiumContainer"></div>
 <div id="info">
   <h1>辻堂エリア 3D都市モデル</h1>
-  PLATEAU藤沢市 LOD2（テクスチャ付き）／ドラッグで回転、右ドラッグで傾け、建物をクリックすると属性を表示します。
+  PLATEAU藤沢市 LOD2（テクスチャ付き）＋地理院の標高で地形を再現。ドラッグで回転、右ドラッグで傾け、建物をクリックすると属性を表示します。
   <div id="props">読み込み中…</div>
-  <div style="margin-top:6px;font-size:11px;color:#777">出典：国土交通省 Project PLATEAU 藤沢市 3D都市モデル（2025年度）を加工して作成</div>
+  <div style="margin-top:6px;font-size:11px;color:#777">出典：国土交通省 Project PLATEAU 藤沢市 3D都市モデル（2025年度）を加工して作成／標高：国土地理院</div>
 </div>
 <script>
-  // Cesium ion トークンなしで使う（地形は楕円体、画像は地理院タイル）
   Cesium.Ion.defaultAccessToken = "";
+
+  // ---- 国土地理院の標高タイル(dem_png)をデコードして地形にする ----
+  // PLATEAUの建物は楕円体高、地理院の標高は標高(ジオイド基準)なので、
+  // この付近のジオイド高(約+37m)を足して合わせる。
+  const GEOID = 37.0;
+  const TILE = 64;              // 地形タイル1辺のサンプル数
+  const DEM_MAX_ZOOM = 14;
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  async function demHeights(x, y, level) {
+    // 要求タイル(x,y,level)を、dem_png(最大zoom14)の範囲に写してサンプルする
+    const z = Math.min(level, DEM_MAX_ZOOM);
+    const scale = Math.pow(2, level - z);
+    const sx = Math.floor(x / scale), sy = Math.floor(y / scale);
+    const sub = 256 / scale;                       // 元タイル内の切り出し一辺(px)
+    const ox = (x - sx * scale) * sub, oy = (y - sy * scale) * sub;
+    const url = `https://cyberjapandata.gsi.go.jp/xyz/dem_png/${z}/${sx}/${sy}.png`;
+    const img = await loadImage(url);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const px = ctx.getImageData(0, 0, 256, 256).data;
+    const out = new Float32Array(TILE * TILE);
+    for (let j = 0; j < TILE; j++) {
+      for (let i = 0; i < TILE; i++) {
+        const srcX = Math.min(255, Math.floor(ox + (i + 0.5) * sub / TILE));
+        const srcY = Math.min(255, Math.floor(oy + (j + 0.5) * sub / TILE));
+        const k = (srcY * 256 + srcX) * 4;
+        const v = (px[k] << 16) | (px[k + 1] << 8) | px[k + 2];
+        let h;
+        if (v === 8388608) h = 0;                    // 無効値
+        else if (v > 8388608) h = (v - 16777216) * 0.01;
+        else h = v * 0.01;
+        out[j * TILE + i] = h + GEOID;
+      }
+    }
+    return out;
+  }
+
+  const terrainProvider = new Cesium.CustomHeightmapTerrainProvider({
+    width: TILE,
+    height: TILE,
+    tilingScheme: new Cesium.GeographicTilingScheme(),
+    callback: async (x, y, level) => {
+      try {
+        return await demHeights(x, y, level);
+      } catch (e) {
+        // 取得できない場合は平らな地面(標高約5m相当)で代用する
+        return new Float32Array(TILE * TILE).fill(5 + GEOID);
+      }
+    }
+  });
+
   const viewer = new Cesium.Viewer("cesiumContainer", {
     baseLayerPicker: false, geocoder: false, homeButton: false,
     sceneModePicker: false, navigationHelpButton: false,
     animation: false, timeline: false, fullscreenButton: false,
+    terrainProvider: terrainProvider,
     baseLayer: new Cesium.ImageryLayer(new Cesium.UrlTemplateImageryProvider({
       url: "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
       maximumLevel: 18,
@@ -44,12 +107,11 @@
     viewer.scene.primitives.add(tileset);
     propsEl.textContent = "表示完了。建物をクリックしてみてください。";
     viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(139.4475, 35.3295, 900),
-      orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(-38), roll: 0 }
+      destination: Cesium.Cartesian3.fromDegrees(139.4465, 35.3300, 750),
+      orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(-42), roll: 0 }
     });
   }).catch(e => { propsEl.textContent = "読み込みエラー: " + e; });
 
-  // クリックで建物の属性（バッチテーブル）を表示
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   handler.setInputAction(movement => {
     const feature = viewer.scene.pick(movement.position);
