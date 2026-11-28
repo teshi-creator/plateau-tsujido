@@ -242,6 +242,8 @@
       .then(ts => {
         ts.cacheBytes = (IS_MOBILE ? 64 : 256) * 1024 * 1024;
         ts.maximumMemoryUsage = IS_MOBILE ? 64 : 256;
+        // 港区は内陸部（三田・芝）にPLATEAUの外観データが無いLOD1建物（白い箱）があるため非表示にする
+        if (w.code === "13103") ts.style = new Cesium.Cesium3DTileStyle({ show: "${_lod} >= 2" });
         if (IS_MOBILE && tourWardLock) ts.maximumScreenSpaceError = 96;
         viewer.scene.primitives.add(ts);
         wardTilesets[w.code] = ts;
@@ -465,6 +467,98 @@
   // 斜めに街区を横切りながら降りる動きをなくし、建物を貫通しないようにした。
   // 高さは楕円体高（東京駅付近の地面は約40.5m、目線48m＝地面＋約7m）。
   // [時刻s, カメラ lon, lat, 高さm, 注視点 lon, lat, 高さm]
+  // ---- 交通アニメーション（電車・車・人） ----
+  function makeLine(points) {
+    const cum = [0];
+    for (let i = 1; i < points.length; i++) {
+      const dx = (points[i][0] - points[i-1][0]) * 91000;
+      const dy = (points[i][1] - points[i-1][1]) * 111000;
+      cum.push(cum[i-1] + Math.hypot(dx, dy));
+    }
+    return { points, cum, length: cum[cum.length - 1] };
+  }
+  function linePos(line, s) {
+    s = Math.max(0, Math.min(line.length, s));
+    let i = 1;
+    while (i < line.cum.length - 1 && line.cum[i] < s) i++;
+    const segLen = line.cum[i] - line.cum[i-1];
+    const f = segLen > 0 ? (s - line.cum[i-1]) / segLen : 0;
+    const a = line.points[i-1], b = line.points[i];
+    return { lon: a[0] + (b[0] - a[0]) * f, lat: a[1] + (b[1] - a[1]) * f,
+      heading: Math.atan2((b[0] - a[0]) * 91000, (b[1] - a[1]) * 111000) };
+  }
+  function offsetLine(points, eastM) { return points.map(([lon, lat]) => [lon + eastM / 91000, lat]); }
+  const YAMANOTE = makeLine([[139.7383,35.6288],[139.7390,35.6320],[139.7398,35.6340],[139.7407,35.6357],[139.7418,35.6385],[139.7432,35.6405],[139.7448,35.6428],[139.7462,35.6445],[139.7470,35.6457],[139.7480,35.6480],[139.7486,35.6500],[139.7490,35.6520]]);
+  const KEIHIN = makeLine(offsetLine(YAMANOTE.points, 24));
+  const KEIHIN_R = makeLine(offsetLine(YAMANOTE.points, 32).slice().reverse());
+  const YAMANOTE_R = makeLine(offsetLine(YAMANOTE.points, 8).slice().reverse());
+  const ROAD = makeLine([[139.7430,35.6432],[139.7446,35.6443],[139.7462,35.6452],[139.7480,35.6463],[139.7502,35.6475],[139.7529,35.6491],[139.7557,35.6507],[139.7580,35.6520]]);
+  const ROAD_R = makeLine(ROAD.points.slice().reverse());
+  const CANALROAD = makeLine([[139.75075,35.6405],[139.75075,35.6425],[139.75065,35.6445],[139.75030,35.6449]]);
+  function addBox(w, l, h, color) {
+    return viewer.entities.add({
+      position: Cesium.Cartesian3.fromDegrees(139.7477, 35.6457, -100),
+      box: { dimensions: new Cesium.Cartesian3(w, l, h),
+        material: new Cesium.ColorMaterialProperty(Cesium.Color.fromCssColorString(color)) },
+      show: false
+    });
+  }
+  function placeBox(e, lon, lat, z, heading) {
+    const pos = Cesium.Cartesian3.fromDegrees(lon, lat, z);
+    e.position = pos;
+    e.orientation = Cesium.Transforms.headingPitchRollQuaternion(pos, new Cesium.HeadingPitchRoll(heading, 0, 0));
+    e.show = true;
+  }
+  function makeTrain(line, stripe, speed, phase) {
+    const arr = [];
+    for (let i = 0; i < 11; i++) arr.push({ body: addBox(2.9, 20, 3.4, "#d9dde1"), stripe: addBox(3.0, 20, 0.8, stripe), line, speed, phase, idx: i });
+    return arr;
+  }
+  const trafficTrains = [
+    ...makeTrain(YAMANOTE, "#80c241", 16, 0),
+    ...makeTrain(YAMANOTE_R, "#80c241", 15, 900),
+    ...makeTrain(KEIHIN, "#00b2e5", 17, 450),
+    ...makeTrain(KEIHIN_R, "#00b2e5", 16, 1300)
+  ];
+  const carColors = ["#f2f2f2", "#c0c6cc", "#30343a", "#b03030", "#3050a0", "#e8e8e8", "#707880", "#20242a"];
+  const trafficCars = [];
+  for (let i = 0; i < 9; i++) trafficCars.push({ e: addBox(1.8, 4.4, 1.5, carColors[i % carColors.length]), line: ROAD, speed: 10 + (i % 3), phase: i * 210 });
+  for (let i = 0; i < 9; i++) trafficCars.push({ e: addBox(1.8, 4.4, 1.5, carColors[(i + 4) % carColors.length]), line: ROAD_R, speed: 10 + (i % 3), phase: i * 240 + 100 });
+  for (let i = 0; i < 5; i++) trafficCars.push({ e: addBox(1.8, 4.4, 1.5, carColors[(i + 2) % carColors.length]), line: CANALROAD, speed: 8, phase: i * 160 });
+  const peopleSpots = [
+    [139.74835, 35.64575], [139.74835, 35.64575], [139.74835, 35.64575], [139.74835, 35.64575], [139.74835, 35.64575],
+    [139.74685, 35.64575], [139.74685, 35.64575], [139.74685, 35.64575], [139.74685, 35.64575],
+    [139.75000, 35.64490], [139.75000, 35.64490], [139.75000, 35.64490],
+    [139.75060, 35.64300], [139.75060, 35.64300]
+  ];
+  const peopleColors = ["#c0392b", "#2471a3", "#229954", "#b7950b", "#7d3c98", "#616a6b", "#ba4a00", "#1a5276"];
+  const trafficPeople = peopleSpots.map(([lon, lat], i) => ({
+    e: addBox(0.38, 0.38, 1.7, peopleColors[i % peopleColors.length]),
+    lon, lat, r: 6 + (i % 4) * 4, w: (i % 2 ? 1 : -1) * (0.05 + (i % 3) * 0.02), ph: i * 1.7
+  }));
+  function updateTraffic(t) {
+    for (const c of trafficTrains) {
+      const L = c.line.length;
+      const head = ((c.phase + c.speed * t) % (L + 500)) - 250;
+      const s = head - c.idx * 20.6;
+      if (s < -12 || s > L + 12) { c.body.show = false; c.stripe.show = false; continue; }
+      const p = linePos(c.line, s);
+      placeBox(c.body, p.lon, p.lat, 46.0, p.heading);
+      placeBox(c.stripe, p.lon, p.lat, 46.6, p.heading);
+    }
+    for (const c of trafficCars) {
+      const s = ((c.phase + c.speed * t) % c.line.length);
+      const p = linePos(c.line, s);
+      placeBox(c.e, p.lon, p.lat, 42.0, p.heading);
+    }
+    for (const p of trafficPeople) {
+      const a = p.ph + p.w * t;
+      placeBox(p.e, p.lon + (p.r * Math.cos(a)) / 91000, p.lat + (p.r * Math.sin(a)) / 111000, 41.9, a + Math.PI / 2);
+    }
+  }
+  const trafficT0 = performance.now();
+  viewer.scene.preRender.addEventListener(() => updateTraffic((performance.now() - trafficT0) / 1000));
+
   const TOURS = {
     main: { len: 70, wards: ["13101", "13103"], keys: [
     [ 0, 139.7900, 35.6280, 2200, 139.7671, 35.6812,  40],
