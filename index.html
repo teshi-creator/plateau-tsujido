@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>東京23区 3D都市モデル（PLATEAU LOD2）</title>
-<script src="https://unpkg.com/cesium@1.121.0/Build/Cesium/Cesium.js"></script>
-<link href="https://unpkg.com/cesium@1.121.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+<link rel="preconnect" href="https://assets.cms.plateau.reearth.io">
+<link rel="preconnect" href="https://cyberjapandata.gsi.go.jp">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cesium/1.121.0/Cesium.js"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/cesium/1.121.0/Widgets/widgets.css" rel="stylesheet">
 <style>
   html, body, #cesiumContainer { width:100%; height:100%; margin:0; padding:0; overflow:hidden; }
   #panel {
@@ -178,43 +180,67 @@
   viewer.scene.globe.maximumScreenSpaceError = 3;
   const statusEl = document.getElementById("status");
 
-  // ---- 23区タイルセット ----
-  const TILESET_URLS = [
-  "https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/09/83a3f6-6605-477c-84dc-a973008b5a27/13102_chuo-ku_pref_2025_citygml_1_op_bldg_3dtiles_13102_chuo-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/00/bed0bd-f882-4cde-b942-21d0f8d2ddc2/13104_shinjuku-ku_pref_2025_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/c6/c5c89a-859d-4dce-8e25-04e02a39b270/13105_bunkyo-ku_pref_2025_citygml_1_op_bldg_3dtiles_13105_bunkyo-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/75/76c6bc-df54-4bf4-a869-b513526b5bd2/13106_taito-ku_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/9d/d19b09-1e4d-4315-804b-d62c0124f1e3/13107_sumida-ku_pref_2025_citygml_1_op_bldg_3dtiles_13107_sumida-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/80/e01efb-831d-4752-a10e-63b407ee2201/13108_koto-ku_pref_2025_citygml_1_op_bldg_3dtiles_13108_koto-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/e3/6b15f6-43f5-442f-abb8-dea27f5b16c3/13109_shinagawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13109_shinagawa-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/66/f1f857-965f-4850-827e-4d7aae84d879/13110_meguro-ku_pref_2025_citygml_1_op_bldg_3dtiles_13110_meguro-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/a9/ea2016-3ecc-4dc4-84f8-488b13f2816b/13111_ota-ku_pref_2025_citygml_1_op_bldg_3dtiles_13111_ota-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/bc/1c2533-8fb5-4b1b-a6fc-37caa55b3f53/13112_setagaya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13112_setagaya-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/69/c68a38-eae5-4a70-b981-497109b3e7f7/13114_nakano-ku_pref_2025_citygml_1_op_bldg_3dtiles_13114_nakano-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/df/8baea0-cf08-472e-a3fe-ae42aa939560/13115_suginami-ku_city_2025_citygml_1_op_bldg_3dtiles_13115_suginami-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/a6/85dfbe-994a-4da4-90fc-ec7f4661d469/13116_toshima-ku_pref_2025_citygml_1_op_bldg_3dtiles_13116_toshima-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/fc/e0156d-7dbe-45a0-a379-0d62ae2348d8/13117_kita-ku_pref_2025_citygml_1_op_bldg_3dtiles_13117_kita-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/0f/762e7a-da56-427d-827b-2c9dfc29edab/13118_arakawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13118_arakawa-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/17/6b90ce-370e-4787-9c83-4c7905d0d82a/13119_itabashi-ku_pref_2025_citygml_1_op_bldg_3dtiles_13119_itabashi-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/1b/b26cf7-16e5-41a8-8867-7e4cccbb9d10/13120_nerima-ku_pref_2025_citygml_1_op_bldg_3dtiles_13120_nerima-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/07/090a83-e971-41f3-afee-9bddaa166c29/13121_adachi-ku_pref_2025_citygml_1_op_bldg_3dtiles_13121_adachi-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/75/8a1ab9-084d-4d29-9ac9-3591a73267c8/13122_katsushika-ku_pref_2025_citygml_1_op_bldg_3dtiles_13122_katsushika-ku_lod2/tileset.json",
-  "https://assets.cms.plateau.reearth.io/assets/ab/8f247e-adad-49c8-8ead-038bf23c8f00/13123_edogawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13123_edogawa-ku_lod2/tileset.json"
-];
-  let loaded = 0, failed = 0;
+  // ---- 23区タイルセット（近くの区から順に読み込む遅延ロード） ----
+  const WARDS = [
+    { code: "13101", name: "千代田区", lon: 139.754, lat: 35.6939, url: "https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json" },
+    { code: "13102", name: "中央区", lon: 139.772, lat: 35.6705, url: "https://assets.cms.plateau.reearth.io/assets/09/83a3f6-6605-477c-84dc-a973008b5a27/13102_chuo-ku_pref_2025_citygml_1_op_bldg_3dtiles_13102_chuo-ku_lod2/tileset.json" },
+    { code: "13103", name: "港区", lon: 139.7519, lat: 35.6581, url: "https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json" },
+    { code: "13104", name: "新宿区", lon: 139.7036, lat: 35.6938, url: "https://assets.cms.plateau.reearth.io/assets/00/bed0bd-f882-4cde-b942-21d0f8d2ddc2/13104_shinjuku-ku_pref_2025_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json" },
+    { code: "13105", name: "文京区", lon: 139.7522, lat: 35.708, url: "https://assets.cms.plateau.reearth.io/assets/c6/c5c89a-859d-4dce-8e25-04e02a39b270/13105_bunkyo-ku_pref_2025_citygml_1_op_bldg_3dtiles_13105_bunkyo-ku_lod2/tileset.json" },
+    { code: "13106", name: "台東区", lon: 139.7799, lat: 35.7128, url: "https://assets.cms.plateau.reearth.io/assets/75/76c6bc-df54-4bf4-a869-b513526b5bd2/13106_taito-ku_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json" },
+    { code: "13107", name: "墨田区", lon: 139.8016, lat: 35.7107, url: "https://assets.cms.plateau.reearth.io/assets/9d/d19b09-1e4d-4315-804b-d62c0124f1e3/13107_sumida-ku_pref_2025_citygml_1_op_bldg_3dtiles_13107_sumida-ku_lod2/tileset.json" },
+    { code: "13108", name: "江東区", lon: 139.8172, lat: 35.6725, url: "https://assets.cms.plateau.reearth.io/assets/80/e01efb-831d-4752-a10e-63b407ee2201/13108_koto-ku_pref_2025_citygml_1_op_bldg_3dtiles_13108_koto-ku_lod2/tileset.json" },
+    { code: "13109", name: "品川区", lon: 139.7303, lat: 35.6093, url: "https://assets.cms.plateau.reearth.io/assets/e3/6b15f6-43f5-442f-abb8-dea27f5b16c3/13109_shinagawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13109_shinagawa-ku_lod2/tileset.json" },
+    { code: "13110", name: "目黒区", lon: 139.6983, lat: 35.6414, url: "https://assets.cms.plateau.reearth.io/assets/66/f1f857-965f-4850-827e-4d7aae84d879/13110_meguro-ku_pref_2025_citygml_1_op_bldg_3dtiles_13110_meguro-ku_lod2/tileset.json" },
+    { code: "13111", name: "大田区", lon: 139.716, lat: 35.5614, url: "https://assets.cms.plateau.reearth.io/assets/a9/ea2016-3ecc-4dc4-84f8-488b13f2816b/13111_ota-ku_pref_2025_citygml_1_op_bldg_3dtiles_13111_ota-ku_lod2/tileset.json" },
+    { code: "13112", name: "世田谷区", lon: 139.6532, lat: 35.6463, url: "https://assets.cms.plateau.reearth.io/assets/bc/1c2533-8fb5-4b1b-a6fc-37caa55b3f53/13112_setagaya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13112_setagaya-ku_lod2/tileset.json" },
+    { code: "13113", name: "渋谷区", lon: 139.7016, lat: 35.664, url: "https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json" },
+    { code: "13114", name: "中野区", lon: 139.6638, lat: 35.7074, url: "https://assets.cms.plateau.reearth.io/assets/69/c68a38-eae5-4a70-b981-497109b3e7f7/13114_nakano-ku_pref_2025_citygml_1_op_bldg_3dtiles_13114_nakano-ku_lod2/tileset.json" },
+    { code: "13115", name: "杉並区", lon: 139.6364, lat: 35.6995, url: "https://assets.cms.plateau.reearth.io/assets/df/8baea0-cf08-472e-a3fe-ae42aa939560/13115_suginami-ku_city_2025_citygml_1_op_bldg_3dtiles_13115_suginami-ku_lod2/tileset.json" },
+    { code: "13116", name: "豊島区", lon: 139.717, lat: 35.7289, url: "https://assets.cms.plateau.reearth.io/assets/a6/85dfbe-994a-4da4-90fc-ec7f4661d469/13116_toshima-ku_pref_2025_citygml_1_op_bldg_3dtiles_13116_toshima-ku_lod2/tileset.json" },
+    { code: "13117", name: "北区", lon: 139.7335, lat: 35.7528, url: "https://assets.cms.plateau.reearth.io/assets/fc/e0156d-7dbe-45a0-a379-0d62ae2348d8/13117_kita-ku_pref_2025_citygml_1_op_bldg_3dtiles_13117_kita-ku_lod2/tileset.json" },
+    { code: "13118", name: "荒川区", lon: 139.7834, lat: 35.7361, url: "https://assets.cms.plateau.reearth.io/assets/0f/762e7a-da56-427d-827b-2c9dfc29edab/13118_arakawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13118_arakawa-ku_lod2/tileset.json" },
+    { code: "13119", name: "板橋区", lon: 139.7085, lat: 35.7513, url: "https://assets.cms.plateau.reearth.io/assets/17/6b90ce-370e-4787-9c83-4c7905d0d82a/13119_itabashi-ku_pref_2025_citygml_1_op_bldg_3dtiles_13119_itabashi-ku_lod2/tileset.json" },
+    { code: "13120", name: "練馬区", lon: 139.6516, lat: 35.7357, url: "https://assets.cms.plateau.reearth.io/assets/1b/b26cf7-16e5-41a8-8867-7e4cccbb9d10/13120_nerima-ku_pref_2025_citygml_1_op_bldg_3dtiles_13120_nerima-ku_lod2/tileset.json" },
+    { code: "13121", name: "足立区", lon: 139.8044, lat: 35.7753, url: "https://assets.cms.plateau.reearth.io/assets/07/090a83-e971-41f3-afee-9bddaa166c29/13121_adachi-ku_pref_2025_citygml_1_op_bldg_3dtiles_13121_adachi-ku_lod2/tileset.json" },
+    { code: "13122", name: "葛飾区", lon: 139.8472, lat: 35.7433, url: "https://assets.cms.plateau.reearth.io/assets/75/8a1ab9-084d-4d29-9ac9-3591a73267c8/13122_katsushika-ku_pref_2025_citygml_1_op_bldg_3dtiles_13122_katsushika-ku_lod2/tileset.json" },
+    { code: "13123", name: "江戸川区", lon: 139.8683, lat: 35.7067, url: "https://assets.cms.plateau.reearth.io/assets/ab/8f247e-adad-49c8-8ead-038bf23c8f00/13123_edogawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13123_edogawa-ku_lod2/tileset.json" }
+  ];
+  const wardState = {};
+  let loadedCount = 0, failedCount = 0;
   function updateStatus(extra) {
-    statusEl.textContent = `区データ読み込み：${loaded} / ${TILESET_URLS.length} 完了` +
-      (failed ? `（失敗 ${failed}）` : "") + (extra ? "　" + extra : "");
+    statusEl.textContent = `区データ：${loadedCount} / ${WARDS.length} 区を表示中` +
+      (failedCount ? `（失敗 ${failedCount}）` : "") + "（近くの区から順に読み込み）" +
+      (extra ? "　" + extra : "");
+  }
+  function loadWard(w) {
+    if (wardState[w.code]) return;
+    wardState[w.code] = "loading";
+    Cesium.Cesium3DTileset.fromUrl(w.url, {
+        maximumScreenSpaceError: 48,
+        dynamicScreenSpaceError: true,
+        dynamicScreenSpaceErrorDensity: 0.00278,
+        dynamicScreenSpaceErrorFactor: 4.0
+      })
+      .then(ts => { viewer.scene.primitives.add(ts); wardState[w.code] = "loaded"; loadedCount++; updateStatus(); })
+      .catch(e => { wardState[w.code] = "failed"; failedCount++; updateStatus(); });
+  }
+  function distKm(lon1, lat1, lon2, lat2) {
+    const p = Math.PI / 180;
+    const a = 0.5 - Math.cos((lat2 - lat1) * p) / 2 +
+      Math.cos(lat1 * p) * Math.cos(lat2 * p) * (1 - Math.cos((lon2 - lon1) * p)) / 2;
+    return 12742 * Math.asin(Math.sqrt(a));
+  }
+  function ensureWards() {
+    const carto = viewer.camera.positionCartographic;
+    const clon = Cesium.Math.toDegrees(carto.longitude);
+    const clat = Cesium.Math.toDegrees(carto.latitude);
+    const radiusKm = Math.min(25, Math.max(4, carto.height / 1000 * 1.6)) + 4;
+    WARDS.forEach(w => { if (distKm(clon, clat, w.lon, w.lat) < radiusKm) loadWard(w); });
   }
   updateStatus();
-  TILESET_URLS.forEach(url => {
-    Cesium.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 48 })
-      .then(ts => { viewer.scene.primitives.add(ts); loaded++; updateStatus(); })
-      .catch(e => { failed++; updateStatus(); });
-  });
+  viewer.camera.moveEnd.addEventListener(ensureWards);
+  setInterval(ensureWards, 3000);
 
   // ---- 初期カメラ（URLハッシュがあれば復元） ----
   function cameraFromHash() {
@@ -231,10 +257,12 @@
     });
   } else {
     viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(139.7670, 35.6600, 2600),
+      destination: Cesium.Cartesian3.fromDegrees(139.7670, 35.6600, 1500),
       orientation: { heading: 0, pitch: Cesium.Math.toRadians(-40), roll: 0 }
     });
   }
+
+  ensureWards();
 
   // ---- スポット ----
   const SPOTS = [
