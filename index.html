@@ -59,6 +59,7 @@
   <h2>ウォークスルー</h2>
   <div class="row">
     <button id="tourBtn">▶ ツアー再生（東京駅→東京タワー→田町）</button>
+    <button id="tour2Btn">▶ 田町駅ダイナミックツアー</button>
     <button id="tourStopBtn">⏹ 停止</button>
   </div>
 
@@ -461,7 +462,8 @@
   // 斜めに街区を横切りながら降りる動きをなくし、建物を貫通しないようにした。
   // 高さは楕円体高（東京駅付近の地面は約40.5m、目線48m＝地面＋約7m）。
   // [時刻s, カメラ lon, lat, 高さm, 注視点 lon, lat, 高さm]
-  const KEYS = [
+  const TOURS = {
+    main: { len: 70, wards: ["13101", "13103"], keys: [
     [ 0, 139.7900, 35.6280, 2200, 139.7671, 35.6812,  40],
     [ 7, 139.7760, 35.6560,  700, 139.7671, 35.6812,  40],
     [11, 139.7660, 35.6824,  330, 139.7600, 35.6824,  45],
@@ -488,13 +490,36 @@
     [63, 139.7557, 35.6507,  200, 139.7700, 35.6400,   0],
     [66, 139.7600, 35.6480,  600, 139.7700, 35.6400,   0],
     [70, 139.7720, 35.6440, 1500, 139.7780, 35.6320,   0]
-  ];
-  const TOUR_LEN = 70;
+  ] },
+    tamachi: { len: 62, wards: ["13103"], keys: [
+    [ 0, 139.7620, 35.6360,  900, 139.7477, 35.6457,  45],
+    [ 6, 139.7580, 35.6520,  420, 139.7477, 35.6457,  45],
+    [10, 139.7557, 35.6507,  320, 139.7502, 35.6475,  45],
+    [12, 139.7557, 35.6507,  150, 139.7502, 35.6475,  45],
+    [14, 139.7557, 35.6507,   70, 139.7502, 35.6475,  45],
+    [16, 139.7557, 35.6507,   48, 139.7502, 35.6475,  45],
+    [19, 139.7538, 35.6499,   48, 139.7480, 35.6463,  45],
+    [22, 139.7518, 35.6485,   48, 139.7462, 35.6452,  45],
+    [25, 139.7502, 35.6475,   48, 139.7446, 35.6443,  45],
+    [28, 139.7480, 35.6463,   48, 139.7446, 35.6443,  45],
+    [31, 139.7462, 35.6452,   48, 139.7446, 35.6443,  45],
+    [33, 139.7446, 35.6443,   70, 139.7477, 35.6457,  45],
+    [35, 139.7446, 35.6443,  150, 139.7477, 35.6457,  45],
+    [37, 139.7446, 35.6443,  320, 139.7477, 35.6457,  60],
+    [42, 139.7520, 35.6380,  380, 139.7477, 35.6457,  60],
+    [47, 139.7580, 35.6400,  550, 139.7477, 35.6457,  60],
+    [53, 139.7620, 35.6480,  800, 139.7454, 35.6586, 150],
+    [58, 139.7580, 35.6560, 1050, 139.7454, 35.6586, 150],
+    [62, 139.7660, 35.6500, 1100, 139.7477, 35.6457, 100]
+    ] }
+  };
+  let activeTour = TOURS.main;
   function catmull(p0, p1, p2, p3, t) {
     const t2 = t * t, t3 = t2 * t;
     return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
   }
   function sampleTour(idx, t) {
+    const KEYS = activeTour.keys;
     let i = 0;
     while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
     const k1 = KEYS[i], k2 = KEYS[i + 1];
@@ -513,7 +538,7 @@
       let need = 0;
       const spots = [[lon, lat]];
       [2, 4, 6, 9].forEach(dt => {
-        const ta = Math.min(t + dt, TOUR_LEN);
+        const ta = Math.min(t + dt, activeTour.len);
         spots.push([sampleTour(1, ta), sampleTour(2, ta)]);
       });
       spots.forEach(([lo, la]) => {
@@ -538,7 +563,7 @@
     if (!tourPlaying) return;
     if (tourStart === null) tourStart = now;
     const t = (now - tourStart) / 1000;
-    if (t >= TOUR_LEN) { stopTour(); updateStatus("ツアー終了"); return; }
+    if (t >= activeTour.len) { stopTour(); updateStatus("ツアー終了"); return; }
     setTourTime(t);
     requestAnimationFrame(tourTick);
   }
@@ -550,23 +575,32 @@
       ensureWards();
     }
     document.getElementById("tourBtn").textContent = "▶ ツアー再生（東京駅→東京タワー→田町）";
+    document.getElementById("tour2Btn").textContent = "▶ 田町駅ダイナミックツアー";
   }
-  document.getElementById("tourBtn").onclick = (e) => {
-    if (tourPlaying) { stopTour(); return; }
+  function startTour(tour, btn) {
+    activeTour = tour;
     tourPlaying = true; tourStart = null; tourFloor = 0;
     if (IS_MOBILE) {
-      // ツアー中は千代田区・港区だけにデータを固定し、移動に伴う新規読込を止める（メモリ溢れ・カクつき対策）
+      // ツアー中は通過する区だけにデータを固定し、移動に伴う新規読込を止める（メモリ溢れ・カクつき対策）
       tourWardLock = true;
-      WARDS.forEach(w => { if (w.code !== "13101" && w.code !== "13103") unloadWard(w); });
+      WARDS.forEach(w => { if (!tour.wards.includes(w.code)) unloadWard(w); });
       WARDS.forEach(w => {
-        if (w.code === "13101" || w.code === "13103") {
+        if (tour.wards.includes(w.code)) {
           loadWard(w);
           if (wardTilesets[w.code]) wardTilesets[w.code].maximumScreenSpaceError = 96;
         }
       });
     }
-    e.target.textContent = "⏸ ツアー中…（クリックで停止）";
+    btn.textContent = "⏸ ツアー中…（クリックで停止）";
     requestAnimationFrame(tourTick);
+  }
+  document.getElementById("tourBtn").onclick = (e) => {
+    if (tourPlaying) { stopTour(); return; }
+    startTour(TOURS.main, e.target);
+  };
+  document.getElementById("tour2Btn").onclick = (e) => {
+    if (tourPlaying) { stopTour(); return; }
+    startTour(TOURS.tamachi, e.target);
   };
   document.getElementById("tourStopBtn").onclick = stopTour;
   viewer.scene.canvas.addEventListener("pointerdown", () => { fitCanvas(); if (tourPlaying) stopTour(); });
