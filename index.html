@@ -148,12 +148,26 @@
     orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(-40), roll: 0 }
   });
 
-  // 診断：東京駅付近で地形の高さを実測（期待値 約42m）
-  setTimeout(() => {
-    const h = viewer.scene.globe.getHeight(
-      Cesium.Cartographic.fromDegrees(139.7671, 35.6812));
-    diagEl.textContent = "v4 地形チェック：東京駅付近の地面 " +
-      (h === undefined ? "取得不可" : h.toFixed(1) + " m（期待値 約42m）");
+  // 診断：東京駅付近で (a)標高デコードの生値 と (b)地形として読んだ値 を比べる
+  setTimeout(async () => {
+    const lon = 139.7671, lat = 35.6812;
+    let rawTxt = "計測失敗";
+    try {
+      const n = Math.pow(2, DEM_MAX_ZOOM);
+      const tx = Math.floor((lon + 180) / 360 * n);
+      const ty = Math.floor((1 - Math.log(Math.tan(Cesium.Math.toRadians(lat)) +
+        1 / Math.cos(Cesium.Math.toRadians(lat))) / Math.PI) / 2 * n);
+      const buf = await demHeights(tx, ty, DEM_MAX_ZOOM);
+      const fx = (lon + 180) / 360 * n - tx;
+      const fy = (1 - Math.log(Math.tan(Cesium.Math.toRadians(lat)) +
+        1 / Math.cos(Cesium.Math.toRadians(lat))) / Math.PI) / 2 * n - ty;
+      const i = Math.min(TILE - 1, Math.floor(fx * TILE));
+      const j = Math.min(TILE - 1, Math.floor(fy * TILE));
+      rawTxt = "デコード生値 " + buf[j * TILE + i].toFixed(1) + " m";
+    } catch (e) { rawTxt = "デコード失敗 " + e; }
+    const h = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat));
+    diagEl.textContent = "v5 " + rawTxt + "／地形として読んだ値 " +
+      (h === undefined ? "取得不可" : h.toFixed(1) + " m") + "（期待値 約42m）";
   }, 8000);
 
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
