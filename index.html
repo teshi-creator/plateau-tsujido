@@ -62,6 +62,7 @@
     <button id="tour2Btn">▶ 田町駅ダイナミックツアー</button>
     <button id="tour3Btn">▶ 田町駅・西側ツアー</button>
     <button id="tour4Btn">▶ 田町タワーPRツアー</button>
+    <button id="tour5Btn">▶ 山手線 運転席ツアー（品川→田町）</button>
     <button id="tourStopBtn">⏹ 停止</button>
   </div>
 
@@ -547,6 +548,19 @@
     [46, 139.7540, 35.6380,  330, 139.7489, 35.6442, 165],
     [52, 139.7580, 35.6390,  480, 139.7489, 35.6442, 170],
     [58, 139.7620, 35.6420,  700, 139.7489, 35.6442, 170]
+    ] },
+    yamanote: { len: 74, wards: ["13103"], noAvoid: true, keys: [
+    [ 0, 139.7383, 35.6288,   47, 139.7390, 35.6320,  44],
+    [10, 139.7390, 35.6320,   47, 139.7402, 35.6348,  44],
+    [18, 139.7398, 35.6340,   47, 139.7407, 35.6357,  44],
+    [24, 139.7407, 35.6357,   47, 139.7418, 35.6385,  44],
+    [27, 139.7407, 35.6357,   47, 139.7418, 35.6385,  44],
+    [33, 139.7418, 35.6385,   47, 139.7432, 35.6405,  44],
+    [42, 139.7432, 35.6405,   46, 139.7448, 35.6428,  43],
+    [52, 139.7448, 35.6428,   46, 139.7462, 35.6445,  43],
+    [62, 139.7462, 35.6445,   46, 139.7470, 35.6457,  43],
+    [70, 139.7470, 35.6457,   46, 139.7477, 35.6468,  43],
+    [74, 139.7473, 35.6462,   46, 139.7480, 35.6475,  43]
     ] }
   };
   let activeTour = TOURS.main;
@@ -569,7 +583,7 @@
     let h = sampleTour(3, t);
     // 障害物回避：現在位置と前方（約4秒先・9秒先）の地物高さを実測し、最低高度（地物+12m）を確保
     const now = performance.now();
-    if (now - tourFloorTimer > 120 && viewer.scene.sampleHeightSupported) {
+    if (!activeTour.noAvoid && now - tourFloorTimer > 120 && viewer.scene.sampleHeightSupported) {
       tourFloorTimer = now;
       let need = 0;
       const spots = [[lon, lat]];
@@ -614,6 +628,7 @@
     document.getElementById("tour2Btn").textContent = "▶ 田町駅ダイナミックツアー";
     document.getElementById("tour3Btn").textContent = "▶ 田町駅・西側ツアー";
     document.getElementById("tour4Btn").textContent = "▶ 田町タワーPRツアー";
+    document.getElementById("tour5Btn").textContent = "▶ 山手線 運転席ツアー（品川→田町）";
   }
   function startTour(tour, btn) {
     activeTour = tour;
@@ -647,6 +662,10 @@
   document.getElementById("tour4Btn").onclick = (e) => {
     if (tourPlaying) { stopTour(); return; }
     startTour(TOURS.tower, e.target);
+  };
+  document.getElementById("tour5Btn").onclick = (e) => {
+    if (tourPlaying) { stopTour(); return; }
+    startTour(TOURS.yamanote, e.target);
   };
   document.getElementById("tourStopBtn").onclick = stopTour;
   viewer.scene.canvas.addEventListener("pointerdown", () => { fitCanvas(); if (tourPlaying) stopTour(); });
