@@ -24,6 +24,7 @@
   <h1>辻堂エリア 3D都市モデル</h1>
   PLATEAU藤沢市 LOD2（テクスチャ付き）＋地理院の標高で地形を再現。ドラッグで回転、右ドラッグで傾け、建物をクリックすると属性を表示します。
   <div id="props">読み込み中…</div>
+  <div id="diag" style="margin-top:4px;font-size:11px;color:#888">v3</div>
   <div style="margin-top:6px;font-size:11px;color:#777">出典：国土交通省 Project PLATEAU 藤沢市 3D都市モデル（2025年度）を加工して作成／標高：国土地理院</div>
 </div>
 <script>
@@ -103,6 +104,7 @@
     }))
   });
   const propsEl = document.getElementById("props");
+  const diagEl = document.getElementById("diag");
   Cesium.Cesium3DTileset.fromUrl("tileset.json").then(tileset => {
     viewer.scene.primitives.add(tileset);
     propsEl.textContent = "表示完了。建物をクリックしてみてください。";
@@ -110,6 +112,13 @@
       destination: Cesium.Cartesian3.fromDegrees(139.4465, 35.3300, 750),
       orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(-42), roll: 0 }
     });
+    // 診断：辻堂駅付近で地形の高さを実測して表示する（期待値 約45m）
+    setTimeout(() => {
+      const h = viewer.scene.globe.getHeight(
+        Cesium.Cartographic.fromDegrees(139.4470, 35.3366));
+      diagEl.textContent = "v3 地形チェック：駅付近の地面 " +
+        (h === undefined ? "取得不可" : h.toFixed(1) + " m（期待値 約45m）");
+    }, 6000);
   }).catch(e => { propsEl.textContent = "読み込みエラー: " + e; });
 
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
