@@ -61,6 +61,7 @@
     <button id="tourBtn">▶ ツアー再生（東京駅→東京タワー→田町）</button>
     <button id="tour2Btn">▶ 田町駅ダイナミックツアー</button>
     <button id="tour3Btn">▶ 田町駅・西側ツアー</button>
+    <button id="tour4Btn">▶ 田町タワーPRツアー</button>
     <button id="tourStopBtn">⏹ 停止</button>
   </div>
 
@@ -532,6 +533,20 @@
     [51, 139.7460, 35.6430,  450, 139.7454, 35.6586, 150],
     [56, 139.7480, 35.6420,  650, 139.7454, 35.6586, 150],
     [62, 139.7520, 35.6460,  900, 139.7454, 35.6586, 150]
+    ] },
+    tower: { len: 58, wards: ["13103"], keys: [
+    [ 0, 139.7620, 35.6360,  800, 139.7489, 35.6442, 150],
+    [ 6, 139.7560, 35.6420,  350, 139.7489, 35.6442, 160],
+    [11, 139.7522, 35.6468,  260, 139.7489, 35.6442, 150],
+    [16, 139.7489, 35.6477,  240, 139.7489, 35.6442, 150],
+    [21, 139.7458, 35.6468,  225, 139.7489, 35.6442, 145],
+    [26, 139.7466, 35.6442,  175, 139.7489, 35.6442, 140],
+    [31, 139.7462, 35.6418,  200, 139.7489, 35.6442, 145],
+    [36, 139.7489, 35.6406,  210, 139.7489, 35.6442, 150],
+    [41, 139.7522, 35.6418,  240, 139.7489, 35.6442, 155],
+    [46, 139.7540, 35.6380,  330, 139.7489, 35.6442, 165],
+    [52, 139.7580, 35.6390,  480, 139.7489, 35.6442, 170],
+    [58, 139.7620, 35.6420,  700, 139.7489, 35.6442, 170]
     ] }
   };
   let activeTour = TOURS.main;
@@ -598,6 +613,7 @@
     document.getElementById("tourBtn").textContent = "▶ ツアー再生（東京駅→東京タワー→田町）";
     document.getElementById("tour2Btn").textContent = "▶ 田町駅ダイナミックツアー";
     document.getElementById("tour3Btn").textContent = "▶ 田町駅・西側ツアー";
+    document.getElementById("tour4Btn").textContent = "▶ 田町タワーPRツアー";
   }
   function startTour(tour, btn) {
     activeTour = tour;
@@ -627,6 +643,10 @@
   document.getElementById("tour3Btn").onclick = (e) => {
     if (tourPlaying) { stopTour(); return; }
     startTour(TOURS.west, e.target);
+  };
+  document.getElementById("tour4Btn").onclick = (e) => {
+    if (tourPlaying) { stopTour(); return; }
+    startTour(TOURS.tower, e.target);
   };
   document.getElementById("tourStopBtn").onclick = stopTour;
   viewer.scene.canvas.addEventListener("pointerdown", () => { fitCanvas(); if (tourPlaying) stopTour(); });
