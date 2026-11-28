@@ -60,6 +60,7 @@
   <div class="row">
     <button id="tourBtn">▶ ツアー再生（東京駅→東京タワー→田町）</button>
     <button id="tour2Btn">▶ 田町駅ダイナミックツアー</button>
+    <button id="tour3Btn">▶ 田町駅・西側ツアー</button>
     <button id="tourStopBtn">⏹ 停止</button>
   </div>
 
@@ -511,6 +512,26 @@
     [53, 139.7620, 35.6480,  800, 139.7454, 35.6586, 150],
     [58, 139.7580, 35.6560, 1050, 139.7454, 35.6586, 150],
     [62, 139.7660, 35.6500, 1100, 139.7477, 35.6457, 100]
+    ] },
+    west: { len: 62, wards: ["13103"], keys: [
+    [ 0, 139.7500, 35.6380,  700, 139.7440, 35.6457,  45],
+    [ 6, 139.7460, 35.6420,  380, 139.7440, 35.6457,  45],
+    [10, 139.7438, 35.6457,  330, 139.7445, 35.6530,  45],
+    [12, 139.7438, 35.6457,  150, 139.7445, 35.6530,  45],
+    [14, 139.7438, 35.6457,   70, 139.7445, 35.6530,  45],
+    [16, 139.7438, 35.6457,   50, 139.7445, 35.6530,  45],
+    [20, 139.7442, 35.6490,   50, 139.7448, 35.6555,  50],
+    [24, 139.7446, 35.6520,   50, 139.7448, 35.6555,  50],
+    [27, 139.7448, 35.6540,   50, 139.7454, 35.6586, 120],
+    [29, 139.7448, 35.6540,  120, 139.7454, 35.6586, 130],
+    [33, 139.7458, 35.6558,   75, 139.7454, 35.6586, 140],
+    [37, 139.7454, 35.6570,   90, 139.7454, 35.6586, 160],
+    [39, 139.7454, 35.6570,  200, 139.7454, 35.6586, 170],
+    [41, 139.7454, 35.6570,  330, 139.7445, 35.6457,  45],
+    [46, 139.7440, 35.6480,  330, 139.7445, 35.6457,  45],
+    [51, 139.7460, 35.6430,  450, 139.7454, 35.6586, 150],
+    [56, 139.7480, 35.6420,  650, 139.7454, 35.6586, 150],
+    [62, 139.7520, 35.6460,  900, 139.7454, 35.6586, 150]
     ] }
   };
   let activeTour = TOURS.main;
@@ -576,6 +597,7 @@
     }
     document.getElementById("tourBtn").textContent = "▶ ツアー再生（東京駅→東京タワー→田町）";
     document.getElementById("tour2Btn").textContent = "▶ 田町駅ダイナミックツアー";
+    document.getElementById("tour3Btn").textContent = "▶ 田町駅・西側ツアー";
   }
   function startTour(tour, btn) {
     activeTour = tour;
@@ -601,6 +623,10 @@
   document.getElementById("tour2Btn").onclick = (e) => {
     if (tourPlaying) { stopTour(); return; }
     startTour(TOURS.tamachi, e.target);
+  };
+  document.getElementById("tour3Btn").onclick = (e) => {
+    if (tourPlaying) { stopTour(); return; }
+    startTour(TOURS.west, e.target);
   };
   document.getElementById("tourStopBtn").onclick = stopTour;
   viewer.scene.canvas.addEventListener("pointerdown", () => { fitCanvas(); if (tourPlaying) stopTour(); });
