@@ -238,6 +238,7 @@
       .then(ts => {
         ts.cacheBytes = (IS_MOBILE ? 64 : 256) * 1024 * 1024;
         ts.maximumMemoryUsage = IS_MOBILE ? 64 : 256;
+        if (IS_MOBILE && tourWardLock) ts.maximumScreenSpaceError = 96;
         viewer.scene.primitives.add(ts);
         wardTilesets[w.code] = ts;
         wardState[w.code] = "loaded"; loadedCount++; updateStatus();
@@ -250,7 +251,16 @@
       Math.cos(lat1 * p) * Math.cos(lat2 * p) * (1 - Math.cos((lon2 - lon1) * p)) / 2;
     return 12742 * Math.asin(Math.sqrt(a));
   }
+  let tourWardLock = false;
+  function unloadWard(w) {
+    if (!wardTilesets[w.code]) return;
+    viewer.scene.primitives.remove(wardTilesets[w.code]);
+    delete wardTilesets[w.code];
+    delete wardState[w.code];
+    loadedCount--; updateStatus();
+  }
   function ensureWards() {
+    if (tourWardLock) return;
     const carto = viewer.camera.positionCartographic;
     const clon = Cesium.Math.toDegrees(carto.longitude);
     const clat = Cesium.Math.toDegrees(carto.latitude);
@@ -260,12 +270,7 @@
     WARDS.forEach(w => {
       const d = distKm(clon, clat, w.lon, w.lat);
       if (d < radiusKm) loadWard(w);
-      else if (IS_MOBILE && d > radiusKm * 2.2 && wardTilesets[w.code]) {
-        viewer.scene.primitives.remove(wardTilesets[w.code]);
-        delete wardTilesets[w.code];
-        delete wardState[w.code];
-        loadedCount--; updateStatus();
-      }
+      else if (IS_MOBILE && d > radiusKm * 2.2) unloadWard(w);
     });
   }
   updateStatus();
@@ -537,11 +542,27 @@
   }
   function stopTour() {
     tourPlaying = false; tourStart = null; tourFloor = 0;
+    if (tourWardLock) {
+      tourWardLock = false;
+      WARDS.forEach(w => { if (wardTilesets[w.code]) wardTilesets[w.code].maximumScreenSpaceError = IS_MOBILE ? 72 : 48; });
+      ensureWards();
+    }
     document.getElementById("tourBtn").textContent = "▶ ツアー再生（東京駅→東京タワー→田町）";
   }
   document.getElementById("tourBtn").onclick = (e) => {
     if (tourPlaying) { stopTour(); return; }
     tourPlaying = true; tourStart = null; tourFloor = 0;
+    if (IS_MOBILE) {
+      // ツアー中は千代田区・港区だけにデータを固定し、移動に伴う新規読込を止める（メモリ溢れ・カクつき対策）
+      tourWardLock = true;
+      WARDS.forEach(w => { if (w.code !== "13101" && w.code !== "13103") unloadWard(w); });
+      WARDS.forEach(w => {
+        if (w.code === "13101" || w.code === "13103") {
+          loadWard(w);
+          if (wardTilesets[w.code]) wardTilesets[w.code].maximumScreenSpaceError = 96;
+        }
+      });
+    }
     e.target.textContent = "⏸ ツアー中…（クリックで停止）";
     requestAnimationFrame(tourTick);
   };
