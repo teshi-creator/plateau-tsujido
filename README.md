@@ -1,18 +1,8 @@
-# 辻堂エリア PLATEAU LOD2（テクスチャ付き）タイル
+# 東京23区 PLATEAU LOD2（テクスチャ付き）ビューア
 
-国土交通省 Project PLATEAU 藤沢市（2025年度）の3D Tiles（建築物 LOD2・テクスチャ付き）から、
-辻堂周辺エリア分だけを切り出したサブセットです（葉タイル31個、約78MB）。
+国土交通省 Project PLATEAU 2025年度版・東京23区の建築物モデル（LOD2・テクスチャ付き）を、
+公式配信タイルセットから直接ストリーミング表示する CesiumJS ビューアです。
+タイルデータ自体はこのリポジトリには置かず、公式配信（assets.cms.plateau.reearth.io）を参照します。
+地形は国土地理院の標高タイル（dem_png）をデコードして生成し、ジオイド高（約+37m）で補正しています。
 
-## GitHub Pages で公開する手順
-1. GitHubで新規リポジトリ `plateau-tsujido` を作成（Public）
-2. このフォルダの中身（tileset.json / data/ フォルダ / index.html）をリポジトリ直下にアップロード
-3. Settings → Pages → Branch: main / (root) を選んで保存
-4. 数分後に https://teshi-creator.github.io/plateau-tsujido/ で表示できます
-   （index.html が Cesium ビューアとしてそのまま動きます）
-
-## 中身
-- tileset.json … 切り出し済みタイルセット定義
-- data/*.b3dm … 建物タイル（屋根形状＋航空写真テクスチャ、属性つき）
-- index.html … CesiumJS ビューア（地理院タイル背景）
-
-出典：国土交通省 Project PLATEAU 藤沢市 3D都市モデル（2025年度）を加工して作成（CC BY 4.0）
+出典：国土交通省 Project PLATEAU 3D都市モデル（2025年度）／標高・背景地図：国土地理院

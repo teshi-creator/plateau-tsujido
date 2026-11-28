@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>辻堂エリア 3D都市モデル（PLATEAU LOD2 テクスチャ付き）</title>
+<title>東京23区 3D都市モデル（PLATEAU LOD2 テクスチャ付き）</title>
 <script src="https://unpkg.com/cesium@1.121.0/Build/Cesium/Cesium.js"></script>
 <link href="https://unpkg.com/cesium@1.121.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
 <style>
   html, body, #cesiumContainer { width:100%; height:100%; margin:0; padding:0; overflow:hidden; }
   #info {
-    position:absolute; top:10px; left:10px; z-index:10; max-width:320px;
+    position:absolute; top:10px; left:10px; z-index:10; max-width:330px;
     background:rgba(255,255,255,.92); border-radius:10px; padding:10px 14px;
     font-family: sans-serif; font-size:13px; line-height:1.5; color:#222;
     box-shadow:0 2px 8px rgba(0,0,0,.25);
@@ -21,20 +21,19 @@
 <body>
 <div id="cesiumContainer"></div>
 <div id="info">
-  <h1>辻堂エリア 3D都市モデル</h1>
-  PLATEAU藤沢市 LOD2（テクスチャ付き）＋地理院の標高で地形を再現。ドラッグで回転、右ドラッグで傾け、建物をクリックすると属性を表示します。
+  <h1>東京23区 3D都市モデル</h1>
+  PLATEAU 2025年度版・全23区のLOD2（テクスチャ付き）を公式配信から直接表示＋地理院の標高で地形を再現。ドラッグで回転、右ドラッグで傾け、建物をクリックすると属性を表示します。
   <div id="props">読み込み中…</div>
-  <div id="diag" style="margin-top:4px;font-size:11px;color:#888">v3</div>
-  <div style="margin-top:6px;font-size:11px;color:#777">出典：国土交通省 Project PLATEAU 藤沢市 3D都市モデル（2025年度）を加工して作成／標高：国土地理院</div>
+  <div id="diag" style="margin-top:4px;font-size:11px;color:#888">v4</div>
+  <div style="margin-top:6px;font-size:11px;color:#777">出典：国土交通省 Project PLATEAU 3D都市モデル（2025年度）／標高・背景地図：国土地理院</div>
 </div>
 <script>
   Cesium.Ion.defaultAccessToken = "";
 
-  // ---- 国土地理院の標高タイル(dem_png)をデコードして地形にする ----
-  // PLATEAUの建物は楕円体高、地理院の標高は標高(ジオイド基準)なので、
-  // この付近のジオイド高(約+37m)を足して合わせる。
+  // ---- 国土地理院の標高タイル(dem_png)で地形を作る ----
+  // PLATEAUの建物は楕円体高、地理院の標高はジオイド基準なのでジオイド高(約+37m)を足す。
   const GEOID = 37.0;
-  const TILE = 64;              // 地形タイル1辺のサンプル数
+  const TILE = 64;
   const DEM_MAX_ZOOM = 14;
 
   function loadImage(url) {
@@ -48,11 +47,10 @@
   }
 
   async function demHeights(x, y, level) {
-    // 要求タイル(x,y,level)を、dem_png(最大zoom14)の範囲に写してサンプルする
     const z = Math.min(level, DEM_MAX_ZOOM);
     const scale = Math.pow(2, level - z);
     const sx = Math.floor(x / scale), sy = Math.floor(y / scale);
-    const sub = 256 / scale;                       // 元タイル内の切り出し一辺(px)
+    const sub = 256 / scale;
     const ox = (x - sx * scale) * sub, oy = (y - sy * scale) * sub;
     const url = `https://cyberjapandata.gsi.go.jp/xyz/dem_png/${z}/${sx}/${sy}.png`;
     const img = await loadImage(url);
@@ -69,7 +67,7 @@
         const k = (srcY * 256 + srcX) * 4;
         const v = (px[k] << 16) | (px[k + 1] << 8) | px[k + 2];
         let h;
-        if (v === 8388608) h = 0;                    // 無効値
+        if (v === 8388608) h = 0;
         else if (v > 8388608) h = (v - 16777216) * 0.01;
         else h = v * 0.01;
         out[j * TILE + i] = h + GEOID;
@@ -86,7 +84,6 @@
       try {
         return await demHeights(x, y, level);
       } catch (e) {
-        // 取得できない場合は平らな地面(標高約5m相当)で代用する
         return new Float32Array(TILE * TILE).fill(5 + GEOID);
       }
     }
@@ -105,21 +102,59 @@
   });
   const propsEl = document.getElementById("props");
   const diagEl = document.getElementById("diag");
-  Cesium.Cesium3DTileset.fromUrl("tileset.json").then(tileset => {
-    viewer.scene.primitives.add(tileset);
-    propsEl.textContent = "表示完了。建物をクリックしてみてください。";
-    viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(139.4465, 35.3300, 750),
-      orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(-42), roll: 0 }
-    });
-    // 診断：辻堂駅付近で地形の高さを実測して表示する（期待値 約45m）
-    setTimeout(() => {
-      const h = viewer.scene.globe.getHeight(
-        Cesium.Cartographic.fromDegrees(139.4470, 35.3366));
-      diagEl.textContent = "v3 地形チェック：駅付近の地面 " +
-        (h === undefined ? "取得不可" : h.toFixed(1) + " m（期待値 約45m）");
-    }, 6000);
-  }).catch(e => { propsEl.textContent = "読み込みエラー: " + e; });
+
+  // ---- 東京23区 全区のLOD2テクスチャ付きタイルセット（公式配信） ----
+  const TILESET_URLS = [
+  "https://assets.cms.plateau.reearth.io/assets/28/07d0a1-b6be-46ef-bd87-4f0683b5ef6e/13101_chiyoda-ku_pref_2025_citygml_1_op_bldg_3dtiles_13101_chiyoda-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/09/83a3f6-6605-477c-84dc-a973008b5a27/13102_chuo-ku_pref_2025_citygml_1_op_bldg_3dtiles_13102_chuo-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/b5/b5f79e-0c6c-4fc7-adde-6522014243a2/13103_minato-ku_pref_2025_citygml_1_op_bldg_3dtiles_13103_minato-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/00/bed0bd-f882-4cde-b942-21d0f8d2ddc2/13104_shinjuku-ku_pref_2025_citygml_1_op_bldg_3dtiles_13104_shinjuku-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/c6/c5c89a-859d-4dce-8e25-04e02a39b270/13105_bunkyo-ku_pref_2025_citygml_1_op_bldg_3dtiles_13105_bunkyo-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/75/76c6bc-df54-4bf4-a869-b513526b5bd2/13106_taito-ku_city_2025_citygml_1_op_bldg_3dtiles_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/9d/d19b09-1e4d-4315-804b-d62c0124f1e3/13107_sumida-ku_pref_2025_citygml_1_op_bldg_3dtiles_13107_sumida-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/80/e01efb-831d-4752-a10e-63b407ee2201/13108_koto-ku_pref_2025_citygml_1_op_bldg_3dtiles_13108_koto-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/e3/6b15f6-43f5-442f-abb8-dea27f5b16c3/13109_shinagawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13109_shinagawa-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/66/f1f857-965f-4850-827e-4d7aae84d879/13110_meguro-ku_pref_2025_citygml_1_op_bldg_3dtiles_13110_meguro-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/a9/ea2016-3ecc-4dc4-84f8-488b13f2816b/13111_ota-ku_pref_2025_citygml_1_op_bldg_3dtiles_13111_ota-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/bc/1c2533-8fb5-4b1b-a6fc-37caa55b3f53/13112_setagaya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13112_setagaya-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/16/b016d3-42ef-4428-ad99-d229310b39fd/13113_shibuya-ku_pref_2025_citygml_1_op_bldg_3dtiles_13113_shibuya-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/69/c68a38-eae5-4a70-b981-497109b3e7f7/13114_nakano-ku_pref_2025_citygml_1_op_bldg_3dtiles_13114_nakano-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/df/8baea0-cf08-472e-a3fe-ae42aa939560/13115_suginami-ku_city_2025_citygml_1_op_bldg_3dtiles_13115_suginami-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/a6/85dfbe-994a-4da4-90fc-ec7f4661d469/13116_toshima-ku_pref_2025_citygml_1_op_bldg_3dtiles_13116_toshima-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/fc/e0156d-7dbe-45a0-a379-0d62ae2348d8/13117_kita-ku_pref_2025_citygml_1_op_bldg_3dtiles_13117_kita-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/0f/762e7a-da56-427d-827b-2c9dfc29edab/13118_arakawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13118_arakawa-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/17/6b90ce-370e-4787-9c83-4c7905d0d82a/13119_itabashi-ku_pref_2025_citygml_1_op_bldg_3dtiles_13119_itabashi-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/1b/b26cf7-16e5-41a8-8867-7e4cccbb9d10/13120_nerima-ku_pref_2025_citygml_1_op_bldg_3dtiles_13120_nerima-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/07/090a83-e971-41f3-afee-9bddaa166c29/13121_adachi-ku_pref_2025_citygml_1_op_bldg_3dtiles_13121_adachi-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/75/8a1ab9-084d-4d29-9ac9-3591a73267c8/13122_katsushika-ku_pref_2025_citygml_1_op_bldg_3dtiles_13122_katsushika-ku_lod2/tileset.json",
+  "https://assets.cms.plateau.reearth.io/assets/ab/8f247e-adad-49c8-8ead-038bf23c8f00/13123_edogawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13123_edogawa-ku_lod2/tileset.json"
+];
+
+  let loaded = 0, failed = 0;
+  function updateStatus() {
+    propsEl.textContent = `区データ読み込み：${loaded} / ${TILESET_URLS.length} 完了` +
+      (failed ? `（失敗 ${failed}）` : "") +
+      (loaded + failed === TILESET_URLS.length ? "。建物をクリックすると属性を表示します。" : "…");
+  }
+  updateStatus();
+  TILESET_URLS.forEach(url => {
+    Cesium.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 24 })
+      .then(tileset => { viewer.scene.primitives.add(tileset); loaded++; updateStatus(); })
+      .catch(e => { failed++; updateStatus(); });
+  });
+
+  viewer.camera.flyTo({
+    destination: Cesium.Cartesian3.fromDegrees(139.7670, 35.6600, 2600),
+    orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(-40), roll: 0 }
+  });
+
+  // 診断：東京駅付近で地形の高さを実測（期待値 約42m）
+  setTimeout(() => {
+    const h = viewer.scene.globe.getHeight(
+      Cesium.Cartographic.fromDegrees(139.7671, 35.6812));
+    diagEl.textContent = "v4 地形チェック：東京駅付近の地面 " +
+      (h === undefined ? "取得不可" : h.toFixed(1) + " m（期待値 約42m）");
+  }, 8000);
 
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
   handler.setInputAction(movement => {
