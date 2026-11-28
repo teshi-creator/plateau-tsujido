@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>東京23区 3D都市モデル（PLATEAU LOD2 テクスチャ付き）</title>
+<title>東京23区 3D都市モデル（PLATEAU LOD2 テクスチャ付き・軽量版）</title>
 <script src="https://unpkg.com/cesium@1.121.0/Build/Cesium/Cesium.js"></script>
 <link href="https://unpkg.com/cesium@1.121.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
 <style>
@@ -21,10 +21,10 @@
 <body>
 <div id="cesiumContainer"></div>
 <div id="info">
-  <h1>東京23区 3D都市モデル</h1>
-  PLATEAU 2025年度版・全23区のLOD2（テクスチャ付き）を公式配信から直接表示＋地理院の標高で地形を再現。ドラッグで回転、右ドラッグで傾け、建物をクリックすると属性を表示します。
+  <h1>東京23区 3D都市モデル（軽量版）</h1>
+  PLATEAU 2025年度版・全23区のLOD2（テクスチャ付き）を公式配信から直接表示＋地理院の標高で地形を再現。軽量化のため属性表示は省き、建物の詳細度も少し落としています。
   <div id="props">読み込み中…</div>
-  <div id="diag" style="margin-top:4px;font-size:11px;color:#888">v4</div>
+  <div id="diag" style="margin-top:4px;font-size:11px;color:#888">v6</div>
   <div style="margin-top:6px;font-size:11px;color:#777">出典：国土交通省 Project PLATEAU 3D都市モデル（2025年度）／標高・背景地図：国土地理院</div>
 </div>
 <script>
@@ -32,6 +32,7 @@
 
   // ---- 国土地理院の標高タイル(dem_png)で地形を作る ----
   // PLATEAUの建物は楕円体高、地理院の標高はジオイド基準なのでジオイド高(約+37m)を足す。
+  // タイル座標は地理院XYZ(Webメルカトル)と一致させるのが要点（前版はGeographic方式で壊れていた）。
   const GEOID = 37.0;
   const TILE = 64;
   const DEM_MAX_ZOOM = 14;
@@ -79,7 +80,7 @@
   const terrainProvider = new Cesium.CustomHeightmapTerrainProvider({
     width: TILE,
     height: TILE,
-    tilingScheme: new Cesium.GeographicTilingScheme(),
+    tilingScheme: new Cesium.WebMercatorTilingScheme(),
     callback: async (x, y, level) => {
       try {
         return await demHeights(x, y, level);
@@ -93,13 +94,15 @@
     baseLayerPicker: false, geocoder: false, homeButton: false,
     sceneModePicker: false, navigationHelpButton: false,
     animation: false, timeline: false, fullscreenButton: false,
+    infoBox: false, selectionIndicator: false,
     terrainProvider: terrainProvider,
     baseLayer: new Cesium.ImageryLayer(new Cesium.UrlTemplateImageryProvider({
       url: "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
-      maximumLevel: 18,
+      maximumLevel: 16,
       credit: "国土地理院"
     }))
   });
+  viewer.scene.globe.maximumScreenSpaceError = 3; // 地形を少し粗くして軽量化
   const propsEl = document.getElementById("props");
   const diagEl = document.getElementById("diag");
 
@@ -133,12 +136,11 @@
   let loaded = 0, failed = 0;
   function updateStatus() {
     propsEl.textContent = `区データ読み込み：${loaded} / ${TILESET_URLS.length} 完了` +
-      (failed ? `（失敗 ${failed}）` : "") +
-      (loaded + failed === TILESET_URLS.length ? "。建物をクリックすると属性を表示します。" : "…");
+      (failed ? `（失敗 ${failed}）` : "");
   }
   updateStatus();
   TILESET_URLS.forEach(url => {
-    Cesium.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 24 })
+    Cesium.Cesium3DTileset.fromUrl(url, { maximumScreenSpaceError: 48 })
       .then(tileset => { viewer.scene.primitives.add(tileset); loaded++; updateStatus(); })
       .catch(e => { failed++; updateStatus(); });
   });
@@ -148,38 +150,19 @@
     orientation: { heading: Cesium.Math.toRadians(0), pitch: Cesium.Math.toRadians(-40), roll: 0 }
   });
 
-  // 診断：東京駅付近で (a)標高デコードの生値 と (b)地形として読んだ値 を比べる
-  setTimeout(async () => {
-    const lon = 139.7671, lat = 35.6812;
-    let rawTxt = "計測失敗";
-    try {
-      const n = Math.pow(2, DEM_MAX_ZOOM);
-      const tx = Math.floor((lon + 180) / 360 * n);
-      const ty = Math.floor((1 - Math.log(Math.tan(Cesium.Math.toRadians(lat)) +
-        1 / Math.cos(Cesium.Math.toRadians(lat))) / Math.PI) / 2 * n);
-      const buf = await demHeights(tx, ty, DEM_MAX_ZOOM);
-      const fx = (lon + 180) / 360 * n - tx;
-      const fy = (1 - Math.log(Math.tan(Cesium.Math.toRadians(lat)) +
-        1 / Math.cos(Cesium.Math.toRadians(lat))) / Math.PI) / 2 * n - ty;
-      const i = Math.min(TILE - 1, Math.floor(fx * TILE));
-      const j = Math.min(TILE - 1, Math.floor(fy * TILE));
-      rawTxt = "デコード生値 " + buf[j * TILE + i].toFixed(1) + " m";
-    } catch (e) { rawTxt = "デコード失敗 " + e; }
-    const h = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat));
-    diagEl.textContent = "v5 " + rawTxt + "／地形として読んだ値 " +
-      (h === undefined ? "取得不可" : h.toFixed(1) + " m") + "（期待値 約42m）";
-  }, 8000);
-
-  const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
-  handler.setInputAction(movement => {
-    const feature = viewer.scene.pick(movement.position);
-    if (Cesium.defined(feature) && feature instanceof Cesium.Cesium3DTileFeature) {
-      const names = feature.getPropertyIds();
-      let txt = "";
-      names.forEach(n => { txt += `${n}: ${feature.getProperty(n)}\n`; });
-      propsEl.textContent = txt || "属性はありません";
-    }
-  }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+  // 診断：3地点の地形読み取り値（東京駅 約40m／愛宕山 約62m／芝浦沖の水面 約37m が正解）
+  setTimeout(() => {
+    const pts = [
+      ["東京駅", 139.7671, 35.6812, "約40m"],
+      ["愛宕山", 139.7486, 35.6644, "約62m"],
+      ["芝浦沖", 139.7620, 35.6480, "約37m"]
+    ];
+    const parts = pts.map(([name, lon, lat, exp]) => {
+      const h = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(lon, lat));
+      return `${name} ${h === undefined ? "取得不可" : h.toFixed(1) + "m"}（正解${exp}）`;
+    });
+    diagEl.textContent = "v6 地形チェック：" + parts.join("／");
+  }, 10000);
 </script>
 </body>
 </html>
