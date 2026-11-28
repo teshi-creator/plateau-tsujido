@@ -94,6 +94,8 @@
 </div>
 <script>
   Cesium.Ion.defaultAccessToken = "";
+  const IS_MOBILE = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) || window.innerWidth < 768;
 
   // ---- パネルの開閉（スマホでは最初からたたむ） ----
   const panelBody = document.getElementById("panelBody");
@@ -161,11 +163,11 @@
   // ---- 背景地図 ----
   const paleLayer = new Cesium.ImageryLayer(new Cesium.UrlTemplateImageryProvider({
     url: "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
-    maximumLevel: 16, credit: "国土地理院"
+    maximumLevel: IS_MOBILE ? 15 : 16, credit: "国土地理院"
   }));
   const photoLayer = new Cesium.ImageryLayer(new Cesium.UrlTemplateImageryProvider({
     url: "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg",
-    maximumLevel: 18, credit: "国土地理院"
+    maximumLevel: IS_MOBILE ? 16 : 18, credit: "国土地理院"
   }));
   photoLayer.show = false;
 
@@ -179,7 +181,7 @@
   });
   viewer.imageryLayers.add(photoLayer);
   viewer.scene.globe.maximumScreenSpaceError = 3;
-  viewer.resolutionScale = Math.min(window.devicePixelRatio || 1, 2);
+  viewer.resolutionScale = IS_MOBILE ? 1 : Math.min(window.devicePixelRatio || 1, 2);
   // アプリ内ブラウザ等で初期表示サイズが後から変わる環境向けに、キャンバスサイズを合わせ直す
   function fitCanvas() { viewer.resize(); }
   window.addEventListener("resize", fitCanvas);
@@ -217,6 +219,7 @@
     { code: "13123", name: "江戸川区", lon: 139.8683, lat: 35.7067, url: "https://assets.cms.plateau.reearth.io/assets/ab/8f247e-adad-49c8-8ead-038bf23c8f00/13123_edogawa-ku_pref_2025_citygml_1_op_bldg_3dtiles_13123_edogawa-ku_lod2/tileset.json" }
   ];
   const wardState = {};
+  const wardTilesets = {};
   let loadedCount = 0, failedCount = 0;
   function updateStatus(extra) {
     statusEl.textContent = `区データ：${loadedCount} / ${WARDS.length} 区を表示中` +
@@ -227,12 +230,18 @@
     if (wardState[w.code]) return;
     wardState[w.code] = "loading";
     Cesium.Cesium3DTileset.fromUrl(w.url, {
-        maximumScreenSpaceError: 48,
+        maximumScreenSpaceError: IS_MOBILE ? 72 : 48,
         dynamicScreenSpaceError: true,
         dynamicScreenSpaceErrorDensity: 0.00278,
         dynamicScreenSpaceErrorFactor: 4.0
       })
-      .then(ts => { viewer.scene.primitives.add(ts); wardState[w.code] = "loaded"; loadedCount++; updateStatus(); })
+      .then(ts => {
+        ts.cacheBytes = (IS_MOBILE ? 64 : 256) * 1024 * 1024;
+        ts.maximumMemoryUsage = IS_MOBILE ? 64 : 256;
+        viewer.scene.primitives.add(ts);
+        wardTilesets[w.code] = ts;
+        wardState[w.code] = "loaded"; loadedCount++; updateStatus();
+      })
       .catch(e => { wardState[w.code] = "failed"; failedCount++; updateStatus(); });
   }
   function distKm(lon1, lat1, lon2, lat2) {
@@ -245,8 +254,19 @@
     const carto = viewer.camera.positionCartographic;
     const clon = Cesium.Math.toDegrees(carto.longitude);
     const clat = Cesium.Math.toDegrees(carto.latitude);
-    const radiusKm = Math.min(25, Math.max(4, carto.height / 1000 * 1.6)) + 4;
-    WARDS.forEach(w => { if (distKm(clon, clat, w.lon, w.lat) < radiusKm) loadWard(w); });
+    const base = IS_MOBILE ? Math.min(8, Math.max(3, carto.height / 1000 * 1.6))
+                           : Math.min(25, Math.max(4, carto.height / 1000 * 1.6));
+    const radiusKm = base + (IS_MOBILE ? 2 : 4);
+    WARDS.forEach(w => {
+      const d = distKm(clon, clat, w.lon, w.lat);
+      if (d < radiusKm) loadWard(w);
+      else if (IS_MOBILE && d > radiusKm * 2.2 && wardTilesets[w.code]) {
+        viewer.scene.primitives.remove(wardTilesets[w.code]);
+        delete wardTilesets[w.code];
+        delete wardState[w.code];
+        loadedCount--; updateStatus();
+      }
+    });
   }
   updateStatus();
   viewer.camera.moveEnd.addEventListener(ensureWards);
