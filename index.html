@@ -184,7 +184,10 @@
   function fitCanvas() { viewer.resize(); }
   window.addEventListener("resize", fitCanvas);
   window.addEventListener("orientationchange", () => setTimeout(fitCanvas, 300));
-  [300, 1000, 2500].forEach(ms => setTimeout(fitCanvas, ms));
+  [300, 1000, 2500, 5000, 9000, 14000].forEach(ms => setTimeout(fitCanvas, ms));
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => fitCanvas()).observe(document.getElementById("cesiumContainer"));
+  }
   const statusEl = document.getElementById("status");
 
   // ---- 23区タイルセット（近くの区から順に読み込む遅延ロード） ----
@@ -484,7 +487,7 @@
     requestAnimationFrame(tourTick);
   };
   document.getElementById("tourStopBtn").onclick = stopTour;
-  viewer.scene.canvas.addEventListener("pointerdown", () => { if (tourPlaying) stopTour(); });
+  viewer.scene.canvas.addEventListener("pointerdown", () => { fitCanvas(); if (tourPlaying) stopTour(); });
 </script>
 </body>
 </html>
